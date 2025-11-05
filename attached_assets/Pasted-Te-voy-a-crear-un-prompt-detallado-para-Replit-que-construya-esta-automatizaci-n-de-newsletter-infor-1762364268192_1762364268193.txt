@@ -1,0 +1,127 @@
+Te voy a crear un prompt detallado para Replit que construya esta automatización de newsletter informativo:
+
+PROMPT PARA REPLIT:
+Crea una aplicación web completa con las siguientes características:
+FUNCIONALIDAD PRINCIPAL
+Construye un sistema automatizado de búsqueda y envío de boletines informativos con noticias recientes.
+INTERFAZ DE USUARIO (Frontend)
+Diseña un dashboard moderno y responsive con estas secciones:
+1. Panel de Configuración
+
+Selector de período: Dropdown para elegir días (últimos 1, 3, 7, 14, 30 días)
+Temas de búsqueda: Campo de texto con tags dinámicos (añadir/eliminar múltiples temas)
+Fuentes web: Lista editable de URLs de sitios de noticias con checkbox para activar/desactivar
+Configuración de email:
+
+Campo para lista de destinatarios (múltiples emails separados por comas)
+Campo de asunto personalizable
+Plantilla de email editable con preview en tiempo real
+
+
+
+2. Panel de Resultados
+
+Vista previa de noticias encontradas con:
+
+Título clickeable
+Fuente y fecha
+Resumen breve
+Checkbox para seleccionar/deseleccionar noticias individuales
+
+
+Filtros por fuente y fecha
+Ordenamiento por relevancia o fecha
+
+3. Panel de Envío
+
+Preview del email formateado
+Botón "Enviar ahora" y "Programar envío"
+Historial de envíos realizados
+
+BACKEND Y FUNCIONALIDADES
+Sistema de Scraping
+
+Implementa web scraping usando bibliotecas como Puppeteer o Cheerio
+Busca noticias en las URLs proporcionadas filtrando por:
+
+Palabras clave/temas definidos
+Rango de fechas especificado
+
+
+Extrae: título, URL, fecha de publicación, resumen/extracto
+Maneja errores y sitios que no responden
+
+Procesamiento de Datos
+
+Elimina duplicados
+Ordena por relevancia usando coincidencia de keywords
+Almacena resultados temporalmente
+
+Sistema de Email
+
+Integra con servicio de email (Nodemailer con Gmail, SendGrid, o similar)
+Genera HTML responsive para el email con:
+
+Encabezado personalizable con logo
+Lista de noticias con formato atractivo
+Enlaces a artículos originales
+Footer con opción de desuscripción
+
+
+Permite envío inmediato o programado
+
+Base de Datos Simple
+
+Almacena:
+
+Configuraciones guardadas de búsqueda
+Historial de newsletters enviados
+Lista de destinatarios
+
+
+Usa SQLite o JSON file storage
+
+TECNOLOGÍAS SUGERIDAS
+
+Frontend: React con Tailwind CSS o Bootstrap
+Backend: Node.js con Express
+Scraping: Puppeteer, Cheerio, o Axios + Cheerio
+Email: Nodemailer
+Base de datos: SQLite o mejor aún, usa archivo JSON para simplicidad
+Programación: node-cron para tareas programadas
+
+CARACTERÍSTICAS ADICIONALES
+
+Autenticación básica (usuario/contraseña) para proteger el dashboard
+Exportar resultados a CSV
+Sistema de plantillas guardadas (poder guardar configuraciones recurrentes)
+Modo "test" que envía solo al administrador antes del envío masivo
+Indicador de progreso durante el scraping
+Manejo de rate limiting para no saturar servidores
+
+ESTRUCTURA DE ARCHIVOS
+/
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   └── App.jsx
+├── backend/
+│   ├── routes/
+│   ├── services/
+│   │   ├── scraper.js
+│   │   ├── emailService.js
+│   │   └── scheduler.js
+│   ├── models/
+│   └── server.js
+├── database/
+└── package.json
+CONSIDERACIONES IMPORTANTES
+
+Implementa manejo robusto de errores
+Añade logs para debugging
+Respeta robots.txt de los sitios
+Implementa caché para no re-scrapear constantemente
+Variables de entorno para credenciales sensibles
+
+Genera el código completo, funcional y listo para deployar en Replit con instrucciones claras de configuración inicial.
