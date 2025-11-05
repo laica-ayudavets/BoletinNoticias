@@ -1,0 +1,158 @@
+# Newsletter Automation SaaS Platform
+
+## Overview
+
+This is a Newsletter Automation SaaS platform that enables users to automatically search for news articles from custom sources, generate AI-powered summaries, and send formatted newsletters to recipients. The application provides a dashboard-based interface for managing search configurations, browsing scraped news, composing newsletters, and tracking send history.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Framework & Build System:**
+- React 18 with TypeScript for type-safe component development
+- Vite as the build tool and development server, configured for fast HMR and optimized production builds
+- Wouter for lightweight client-side routing
+
+**UI Component System:**
+- shadcn/ui component library (New York style variant) built on Radix UI primitives
+- Tailwind CSS for utility-first styling with custom design tokens
+- Design system based on Material Design 3 / Modern Dashboard patterns, prioritizing clarity and information density
+- Responsive layouts with collapsible sidebar navigation (fixed 256px width)
+- Dark/light theme support with CSS variables
+
+**State Management:**
+- TanStack Query (React Query) for server state management, data fetching, and caching
+- Custom hooks pattern for auth state (`useAuth`) and UI state (`useToast`, `use-mobile`)
+
+**Key Design Decisions:**
+- Component-based architecture with reusable UI elements (NewsCard, ConfigurationForm, EmailComposer)
+- Page-level components in `/pages` directory for each major route (Dashboard, News, Compose, History)
+- Separation of concerns: UI components don't contain business logic, which is handled by hooks and API calls
+
+### Backend Architecture
+
+**Runtime & Framework:**
+- Node.js with Express.js server
+- TypeScript with ES Modules for type safety and modern JavaScript features
+- Custom Vite middleware integration for development mode with HMR
+
+**API Structure:**
+- RESTful API design with route handlers in `server/routes.ts`
+- Session-based authentication middleware
+- Route groups:
+  - `/api/auth/*` - Authentication endpoints
+  - `/api/configs` - Search configuration CRUD operations
+  - `/api/news` - Scraped news retrieval
+  - `/api/search` - Trigger news scraping
+  - `/api/newsletters` - Newsletter CRUD and send operations
+
+**Service Layer Architecture:**
+- **Scraper Service** (`server/services/scraper.ts`): Web scraping using Cheerio and Axios with configurable selectors for multiple news sources
+- **AI Summarizer Service** (`server/services/aiSummarizer.ts`): OpenAI GPT-4o-mini integration for generating concise article summaries
+- **Email Service** (`server/services/emailService.ts`): Nodemailer-based email generation with HTML templates
+- **Scheduler Service** (`server/services/scheduler.ts`): Cron-based task scheduler for automated newsletter delivery
+
+**Data Access Layer:**
+- Repository pattern implementation via `storage.ts` with interface-based abstraction (IStorage)
+- Drizzle ORM for type-safe database queries and schema management
+- Separation of data access logic from route handlers
+
+### Database Design
+
+**ORM & Driver:**
+- Drizzle ORM with Neon serverless PostgreSQL driver
+- WebSocket-based connections for serverless environments
+- Schema-first approach with TypeScript types auto-generated from Drizzle schema
+
+**Schema Structure:**
+```
+users (Replit Auth integration)
+├── id (primary key)
+├── email, firstName, lastName, profileImageUrl
+└── timestamps
+
+search_configurations
+├── id (UUID, primary key)
+├── userId (foreign key → users)
+├── name, periodDays, topics[], sources (JSONB)
+├── isActive (boolean)
+└── timestamps
+
+scraped_news
+├── id (UUID, primary key)
+├── configId (foreign key → search_configurations)
+├── title, url, source, publishedAt
+├── scrapedContent, aiSummary
+└── createdAt
+
+newsletters
+├── id (UUID, primary key)
+├── userId, configId (foreign keys)
+├── subject, recipients[], selectedNewsIds[]
+├── status (draft|scheduled|sent|failed)
+├── scheduledFor, sentAt
+└── timestamps
+
+sessions (for Replit Auth)
+├── sid (primary key)
+├── sess (JSONB session data)
+└── expire (timestamp)
+```
+
+**Key Design Decisions:**
+- Cascade deletes on user and configuration relationships to maintain referential integrity
+- JSONB fields for flexible schema (sources, session data) where structure may vary
+- Array fields for topics and recipients to avoid separate junction tables
+- Status enum for newsletter lifecycle tracking
+
+### Authentication & Authorization
+
+**Strategy:**
+- Replit Auth integration using OpenID Connect (OIDC)
+- Passport.js with custom OIDC strategy for session management
+- PostgreSQL-backed session store (connect-pg-simple) for persistence
+
+**Session Management:**
+- HTTP-only, secure cookies with 7-day TTL
+- Session refresh token mechanism for extended authentication
+- User profile data cached in session with claims-based authorization
+
+**Authorization Pattern:**
+- `isAuthenticated` middleware wrapper for protected routes
+- User ID extracted from session claims for resource ownership validation
+- All data operations scoped to authenticated user's resources
+
+### External Dependencies
+
+**Third-Party Services:**
+- **OpenAI API**: GPT-4o-mini model for AI-powered article summarization (via Replit AI integration endpoint)
+- **Replit Auth**: OAuth2/OIDC authentication provider for user identity management
+- **Neon Database**: Serverless PostgreSQL database with WebSocket support
+
+**Email Infrastructure:**
+- **Nodemailer**: SMTP-based email sending (requires SMTP configuration)
+- HTML email templates with inline CSS for cross-client compatibility
+
+**Web Scraping:**
+- **Cheerio**: HTML parsing and DOM traversal for content extraction
+- **Axios**: HTTP client with timeout and custom headers for scraping requests
+- Generic article selectors with fallback mechanisms for various news site structures
+
+**Scheduled Tasks:**
+- **node-cron**: Cron-based job scheduler for automated newsletter sending
+- Runs every minute to check for newsletters with `scheduledFor <= now()`
+
+**Development Tools:**
+- **Replit-specific plugins**: Runtime error overlay, cartographer, dev banner (development mode only)
+- **TypeScript**: Full-stack type safety with shared schema types
+- **ESBuild**: Production bundling for server code
+
+**Key Integration Decisions:**
+- OpenAI integration uses Replit's proxy endpoint to simplify API key management
+- Database uses connection pooling for serverless efficiency
+- Scraper implements configurable timeouts and user-agent headers to avoid blocking
+- Email service generates self-contained HTML for broad email client support
