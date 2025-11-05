@@ -1,4 +1,4 @@
-import { Home, Search, Mail, History, Settings } from "lucide-react";
+import { Home, Search, Mail, History, Settings, LogOut, User } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -9,8 +9,11 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarHeader,
+  SidebarFooter,
 } from "@/components/ui/sidebar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Link, useLocation } from "wouter";
+import { useAuth } from "@/hooks/useAuth";
 
 const menuItems = [
   {
@@ -42,6 +45,24 @@ const menuItems = [
 
 export function AppSidebar() {
   const [location] = useLocation();
+  const { user } = useAuth();
+
+  const getInitials = () => {
+    if (user?.firstName && user?.lastName) {
+      return `${user.firstName[0]}${user.lastName[0]}`.toUpperCase();
+    }
+    if (user?.email) {
+      return user.email.substring(0, 2).toUpperCase();
+    }
+    return "U";
+  };
+
+  const getDisplayName = () => {
+    if (user?.firstName || user?.lastName) {
+      return `${user.firstName || ''} ${user.lastName || ''}`.trim();
+    }
+    return user?.email || "Usuario";
+  };
 
   return (
     <Sidebar>
@@ -68,6 +89,28 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarFooter className="p-4 border-t">
+        <div className="flex items-center gap-3 mb-3">
+          <Avatar>
+            <AvatarImage src={user?.profileImageUrl || undefined} alt={getDisplayName()} />
+            <AvatarFallback>{getInitials()}</AvatarFallback>
+          </Avatar>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium truncate" data-testid="text-user-name">{getDisplayName()}</p>
+            <p className="text-xs text-muted-foreground truncate" data-testid="text-user-email">{user?.email}</p>
+          </div>
+        </div>
+        <SidebarMenuButton
+          asChild
+          className="w-full"
+          data-testid="button-logout"
+        >
+          <a href="/api/logout">
+            <LogOut className="h-4 w-4" />
+            <span>Cerrar sesión</span>
+          </a>
+        </SidebarMenuButton>
+      </SidebarFooter>
     </Sidebar>
   );
 }

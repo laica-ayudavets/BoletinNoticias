@@ -54,6 +54,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch('/api/configs/:id', isAuthenticated, async (req: any, res) => {
     try {
       const { id } = req.params;
+      const userId = req.user.claims.sub;
+      
+      const existingConfig = await storage.getSearchConfig(id);
+      if (!existingConfig) {
+        return res.status(404).json({ message: "Configuration not found" });
+      }
+      
+      if (existingConfig.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden: You don't have permission to modify this configuration" });
+      }
+      
       const config = await storage.updateSearchConfig(id, req.body);
       res.json(config);
     } catch (error) {
@@ -65,6 +76,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete('/api/configs/:id', isAuthenticated, async (req: any, res) => {
     try {
       const { id } = req.params;
+      const userId = req.user.claims.sub;
+      
+      const existingConfig = await storage.getSearchConfig(id);
+      if (!existingConfig) {
+        return res.status(404).json({ message: "Configuration not found" });
+      }
+      
+      if (existingConfig.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden: You don't have permission to delete this configuration" });
+      }
+      
       await storage.deleteSearchConfig(id);
       res.json({ success: true });
     } catch (error) {
@@ -77,10 +99,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/search', isAuthenticated, async (req: any, res) => {
     try {
       const { configId } = req.body;
+      const userId = req.user.claims.sub;
+      
       const config = await storage.getSearchConfig(configId);
       
       if (!config) {
         return res.status(404).json({ message: "Configuration not found" });
+      }
+      
+      if (config.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden: You don't have permission to use this configuration" });
       }
 
       const sources = config.sources as any[];
@@ -125,6 +153,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/news/:configId', isAuthenticated, async (req: any, res) => {
     try {
       const { configId } = req.params;
+      const userId = req.user.claims.sub;
+      
+      const config = await storage.getSearchConfig(configId);
+      if (!config) {
+        return res.status(404).json({ message: "Configuration not found" });
+      }
+      
+      if (config.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden: You don't have permission to access this data" });
+      }
+      
       const news = await storage.getNewsByConfigId(configId);
       res.json(news);
     } catch (error) {
@@ -160,10 +199,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/newsletters/:id/send', isAuthenticated, async (req: any, res) => {
     try {
       const { id } = req.params;
+      const userId = req.user.claims.sub;
+      
       const newsletter = await storage.getNewsletter(id);
       
       if (!newsletter) {
         return res.status(404).json({ message: "Newsletter not found" });
+      }
+      
+      if (newsletter.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden: You don't have permission to send this newsletter" });
       }
 
       const news = await storage.getNewsByIds(newsletter.selectedNewsIds);
@@ -193,6 +238,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       const { scheduledFor } = req.body;
+      const userId = req.user.claims.sub;
+      
+      const newsletter = await storage.getNewsletter(id);
+      if (!newsletter) {
+        return res.status(404).json({ message: "Newsletter not found" });
+      }
+      
+      if (newsletter.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden: You don't have permission to schedule this newsletter" });
+      }
       
       await storage.updateNewsletter(id, {
         status: 'scheduled',
@@ -209,10 +264,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/newsletters/:id/preview', isAuthenticated, async (req: any, res) => {
     try {
       const { id } = req.params;
+      const userId = req.user.claims.sub;
+      
       const newsletter = await storage.getNewsletter(id);
       
       if (!newsletter) {
         return res.status(404).json({ message: "Newsletter not found" });
+      }
+      
+      if (newsletter.userId !== userId) {
+        return res.status(403).json({ message: "Forbidden: You don't have permission to view this newsletter" });
       }
 
       const news = await storage.getNewsByIds(newsletter.selectedNewsIds);

@@ -1,94 +1,182 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { NewsGrid } from "@/components/NewsGrid";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, RefreshCw } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ArrowRight, RefreshCw, Plus } from "lucide-react";
 import { useLocation } from "wouter";
-
-//todo: remove mock data - replace with real API call
-const mockNews = [
-  {
-    id: "1",
-    title: "Avances revolucionarios en Inteligencia Artificial generativa",
-    url: "https://example.com/1",
-    source: "TechNews",
-    date: new Date(Date.now() - 3600000 * 2),
-    summary: "Los últimos desarrollos en IA generativa están transformando múltiples industrias. Expertos predicen que veremos cambios significativos en cómo trabajamos y creamos contenido en los próximos años."
-  },
-  {
-    id: "2",
-    title: "Nueva era de automatización en desarrollo de software",
-    url: "https://example.com/2",
-    source: "DevDaily",
-    date: new Date(Date.now() - 3600000 * 5),
-    summary: "Las herramientas de IA permiten a desarrolladores ser más productivos, automatizando tareas repetitivas y mejorando la calidad del código mediante análisis inteligente."
-  },
-  {
-    id: "3",
-    title: "Blockchain transforma el sector financiero global",
-    url: "https://example.com/3",
-    source: "FinanceToday",
-    date: new Date(Date.now() - 3600000 * 8),
-    summary: "La tecnología blockchain ofrece nuevas oportunidades para transacciones seguras y descentralizadas, revolucionando el ecosistema financiero tradicional."
-  },
-  {
-    id: "4",
-    title: "Energías renovables alcanzan récord histórico de adopción",
-    url: "https://example.com/4",
-    source: "GreenTech",
-    date: new Date(Date.now() - 3600000 * 12),
-    summary: "El sector de energía solar y eólica experimenta crecimiento sin precedentes, marcando un hito importante en la transición hacia un futuro sostenible."
-  },
-  {
-    id: "5",
-    title: "Computación cuántica: Del laboratorio a aplicaciones reales",
-    url: "https://example.com/5",
-    source: "ScienceDaily",
-    date: new Date(Date.now() - 3600000 * 18),
-    summary: "Las computadoras cuánticas empiezan a resolver problemas prácticos en campos como criptografía, química y optimización de procesos industriales."
-  },
-  {
-    id: "6",
-    title: "Realidad aumentada redefine la experiencia de compra online",
-    url: "https://example.com/6",
-    source: "RetailNews",
-    date: new Date(Date.now() - 3600000 * 24),
-    summary: "Las tecnologías AR permiten a los consumidores visualizar productos en su entorno antes de comprar, mejorando la experiencia de comercio electrónico."
-  },
-];
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { SearchConfiguration, ScrapedNews } from "@shared/schema";
 
 export default function NewsPage() {
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const [selectedConfigId, setSelectedConfigId] = useState<string>("");
+
+  const { data: configs, isLoading: configsLoading } = useQuery<SearchConfiguration[]>({
+    queryKey: ["/api/configs"],
+  });
+
+  const { data: news, isLoading: newsLoading } = useQuery<ScrapedNews[]>({
+    queryKey: ["/api/news", selectedConfigId],
+    enabled: !!selectedConfigId,
+  });
+
+  const searchMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/search", { configId: selectedConfigId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/news", selectedConfigId] });
+      toast({
+        title: "Búsqueda completada",
+        description: "Se encontraron nuevas noticias relevantes",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error al buscar noticias",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSearch = () => {
+    if (!selectedConfigId) {
+      toast({
+        title: "Selecciona una configuración",
+        description: "Debes seleccionar una configuración antes de buscar",
+        variant: "destructive",
+      });
+      return;
+    }
+    searchMutation.mutate();
+  };
 
   const handleCompose = () => {
     setLocation("/compose");
   };
 
-  const handleRefresh = () => {
-    console.log("Refreshing news...");
-  };
+  const newsWithFormatting = news?.map(item => ({
+    id: item.id,
+    title: item.title,
+    url: item.url,
+    source: item.source,
+    date: new Date(item.createdAt),
+    summary: item.aiSummary || item.scrapedContent?.substring(0, 200) || "Sin resumen disponible",
+  })) || [];
+
+  if (configsLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Cargando configuraciones...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!configs || configs.length === 0) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-semibold">Buscar Noticias</h1>
+        <Card className="p-12 text-center">
+          <div className="max-w-md mx-auto space-y-4">
+            <p className="text-lg font-medium">No tienes configuraciones de búsqueda</p>
+            <p className="text-muted-foreground">
+              Primero crea una configuración en el Panel Principal para comenzar a buscar noticias
+            </p>
+            <Button onClick={() => setLocation("/")} data-testid="button-go-dashboard">
+              <Plus className="h-4 w-4 mr-2" />
+              Ir al Panel Principal
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">Resultados de Búsqueda</h1>
+          <h1 className="text-2xl font-semibold">Buscar Noticias</h1>
           <p className="text-muted-foreground mt-1">
             Selecciona las noticias para incluir en tu newsletter
           </p>
         </div>
-        <Button variant="outline" onClick={handleRefresh} data-testid="button-refresh">
-          <RefreshCw className="h-4 w-4 mr-2" />
-          Actualizar
-        </Button>
+        <div className="flex items-center gap-3">
+          <Select value={selectedConfigId} onValueChange={setSelectedConfigId}>
+            <SelectTrigger className="w-[250px]" data-testid="select-config">
+              <SelectValue placeholder="Selecciona configuración" />
+            </SelectTrigger>
+            <SelectContent>
+              {configs.map((config) => (
+                <SelectItem key={config.id} value={config.id}>
+                  {config.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="default"
+            onClick={handleSearch}
+            disabled={!selectedConfigId || searchMutation.isPending}
+            data-testid="button-search"
+          >
+            {searchMutation.isPending ? (
+              <>
+                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                Buscando...
+              </>
+            ) : (
+              <>
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Buscar Ahora
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
-      <NewsGrid news={mockNews} />
+      {newsLoading && selectedConfigId && (
+        <div className="flex items-center justify-center min-h-[300px]">
+          <div className="text-center">
+            <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <p className="text-muted-foreground">Cargando noticias...</p>
+          </div>
+        </div>
+      )}
 
-      <div className="flex justify-end pt-4">
-        <Button onClick={handleCompose} size="lg" data-testid="button-continue-compose">
-          Continuar con Newsletter
-          <ArrowRight className="h-5 w-5 ml-2" />
-        </Button>
-      </div>
+      {!newsLoading && selectedConfigId && newsWithFormatting.length === 0 && (
+        <Card className="p-12 text-center">
+          <p className="text-muted-foreground">
+            No se encontraron noticias. Haz clic en "Buscar Ahora" para comenzar
+          </p>
+        </Card>
+      )}
+
+      {newsWithFormatting.length > 0 && (
+        <>
+          <NewsGrid news={newsWithFormatting} />
+          <div className="flex justify-end pt-4">
+            <Button onClick={handleCompose} size="lg" data-testid="button-continue-compose">
+              Continuar con Newsletter
+              <ArrowRight className="h-5 w-5 ml-2" />
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
