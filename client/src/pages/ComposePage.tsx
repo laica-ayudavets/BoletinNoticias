@@ -10,7 +10,7 @@ export default function ComposePage() {
         </p>
       </div>
 
-      <EmailComposer selectedNewsCount={4} />
+      <EmailComposer />
     </div>
   );
 }

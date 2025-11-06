@@ -20,6 +20,7 @@ export default function NewsPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [selectedConfigId, setSelectedConfigId] = useState<string>("");
+  const [selectedNewsIds, setSelectedNewsIds] = useState<Set<string>>(new Set());
 
   const { data: configs, isLoading: configsLoading } = useQuery<SearchConfiguration[]>({
     queryKey: ["/api/configs"],
@@ -63,7 +64,38 @@ export default function NewsPage() {
   };
 
   const handleCompose = () => {
+    if (selectedNewsIds.size === 0) {
+      toast({
+        title: "Selecciona al menos una noticia",
+        description: "Debes seleccionar noticias para crear un newsletter",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    const selectedNews = news?.filter(n => selectedNewsIds.has(n.id)) || [];
+    localStorage.setItem('selectedNews', JSON.stringify(selectedNews));
     setLocation("/compose");
+  };
+
+  const handleToggleNews = (id: string) => {
+    const newSelected = new Set(selectedNewsIds);
+    if (newSelected.has(id)) {
+      newSelected.delete(id);
+    } else {
+      newSelected.add(id);
+    }
+    setSelectedNewsIds(newSelected);
+  };
+
+  const handleSelectAll = () => {
+    if (newsWithFormatting.length > 0) {
+      setSelectedNewsIds(new Set(newsWithFormatting.map(n => n.id)));
+    }
+  };
+
+  const handleDeselectAll = () => {
+    setSelectedNewsIds(new Set());
   };
 
   const newsWithFormatting = news?.map(item => ({
@@ -168,7 +200,13 @@ export default function NewsPage() {
 
       {newsWithFormatting.length > 0 && (
         <>
-          <NewsGrid news={newsWithFormatting} />
+          <NewsGrid 
+            news={newsWithFormatting}
+            selectedNews={selectedNewsIds}
+            onToggleNews={handleToggleNews}
+            onSelectAll={handleSelectAll}
+            onDeselectAll={handleDeselectAll}
+          />
           <div className="flex justify-end pt-4">
             <Button onClick={handleCompose} size="lg" data-testid="button-continue-compose">
               Continuar con Newsletter

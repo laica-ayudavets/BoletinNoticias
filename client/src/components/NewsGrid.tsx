@@ -17,34 +17,16 @@ interface NewsItem {
 
 interface NewsGridProps {
   news: NewsItem[];
+  selectedNews: Set<string>;
+  onToggleNews: (id: string) => void;
+  onSelectAll: () => void;
+  onDeselectAll: () => void;
 }
 
-export function NewsGrid({ news }: NewsGridProps) {
-  const [selectedNews, setSelectedNews] = useState<Set<string>>(new Set());
+export function NewsGrid({ news, selectedNews, onToggleNews, onSelectAll, onDeselectAll }: NewsGridProps) {
   const [sortBy, setSortBy] = useState("date");
   const [filterSource, setFilterSource] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
-
-  const toggleNews = (id: string) => {
-    const newSelected = new Set(selectedNews);
-    if (newSelected.has(id)) {
-      newSelected.delete(id);
-    } else {
-      newSelected.add(id);
-    }
-    setSelectedNews(newSelected);
-    console.log("News toggled:", id, "Total selected:", newSelected.size);
-  };
-
-  const selectAll = () => {
-    setSelectedNews(new Set(filteredNews.map((n) => n.id)));
-    console.log("All news selected");
-  };
-
-  const deselectAll = () => {
-    setSelectedNews(new Set());
-    console.log("All news deselected");
-  };
 
   const sources = Array.from(new Set(news.map((n) => n.source)));
 
@@ -75,10 +57,10 @@ export function NewsGrid({ news }: NewsGridProps) {
           </Badge>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={selectAll} data-testid="button-select-all">
+          <Button variant="outline" size="sm" onClick={onSelectAll} data-testid="button-select-all">
             Seleccionar todo
           </Button>
-          <Button variant="outline" size="sm" onClick={deselectAll} data-testid="button-deselect-all">
+          <Button variant="outline" size="sm" onClick={onDeselectAll} data-testid="button-deselect-all">
             Deseleccionar todo
           </Button>
         </div>
@@ -126,7 +108,7 @@ export function NewsGrid({ news }: NewsGridProps) {
             key={item.id}
             {...item}
             selected={selectedNews.has(item.id)}
-            onToggle={toggleNews}
+            onToggle={onToggleNews}
           />
         ))}
       </div>
