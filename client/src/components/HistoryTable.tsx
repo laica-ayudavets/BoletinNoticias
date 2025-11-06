@@ -4,13 +4,14 @@ import { Button } from "@/components/ui/button";
 import { Eye, Download } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { useToast } from "@/hooks/use-toast";
 
 interface NewsletterHistory {
   id: string;
   subject: string;
   recipients: number;
   sentAt: Date;
-  status: "sent" | "scheduled" | "failed";
+  status: "draft" | "sent" | "scheduled" | "failed";
   newsCount: number;
 }
 
@@ -19,8 +20,68 @@ interface HistoryTableProps {
 }
 
 export function HistoryTable({ history }: HistoryTableProps) {
+  const { toast } = useToast();
+
+  const handlePreview = (id: string) => {
+    const previewWindow = window.open(`/api/newsletters/${id}/preview`, '_blank');
+    if (!previewWindow) {
+      toast({
+        title: "Error al previsualizar",
+        description: "No se pudo abrir la ventana de previsualización. Verifica que las ventanas emergentes estén permitidas.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDownload = async (id: string, subject: string) => {
+    try {
+      const response = await fetch(`/api/newsletters/${id}/preview`);
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ message: 'Error desconocido' }));
+        toast({
+          title: "Error al descargar",
+          description: errorData.message || `Error del servidor: ${response.status}`,
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      const html = await response.text();
+      
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const sanitizedFilename = subject
+        .replace(/[^a-z0-9\s]/gi, '_')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_')
+        .toLowerCase()
+        .substring(0, 100);
+      a.download = `${sanitizedFilename}.html`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      toast({
+        title: "Descarga exitosa",
+        description: "El newsletter se descargó correctamente",
+      });
+    } catch (error) {
+      console.error('Error downloading newsletter:', error);
+      toast({
+        title: "Error al descargar",
+        description: "Ocurrió un error al intentar descargar el newsletter",
+        variant: "destructive",
+      });
+    }
+  };
+
   const getStatusBadge = (status: NewsletterHistory["status"]) => {
     const variants = {
+      draft: { variant: "secondary" as const, label: "Borrador" },
       sent: { variant: "default" as const, label: "Enviado" },
       scheduled: { variant: "secondary" as const, label: "Programado" },
       failed: { variant: "destructive" as const, label: "Fallido" },
@@ -71,7 +132,8 @@ export function HistoryTable({ history }: HistoryTableProps) {
                   variant="ghost"
                   size="icon"
                   data-testid={`button-view-${item.id}`}
-                  onClick={() => console.log("View newsletter:", item.id)}
+                  onClick={() => handlePreview(item.id)}
+                  title="Previsualizar newsletter"
                 >
                   <Eye className="h-4 w-4" />
                 </Button>
@@ -79,7 +141,8 @@ export function HistoryTable({ history }: HistoryTableProps) {
                   variant="ghost"
                   size="icon"
                   data-testid={`button-download-${item.id}`}
-                  onClick={() => console.log("Download newsletter:", item.id)}
+                  onClick={() => handleDownload(item.id, item.subject)}
+                  title="Descargar newsletter"
                 >
                   <Download className="h-4 w-4" />
                 </Button>

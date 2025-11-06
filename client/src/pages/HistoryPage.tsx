@@ -1,50 +1,22 @@
+import { useQuery } from "@tanstack/react-query";
 import { HistoryTable } from "@/components/HistoryTable";
-
-//todo: remove mock data - replace with real API call
-const mockHistory = [
-  {
-    id: "1",
-    subject: "Newsletter Semanal - Tecnología e Innovación",
-    recipients: 150,
-    sentAt: new Date(Date.now() - 86400000),
-    status: "sent" as const,
-    newsCount: 8,
-  },
-  {
-    id: "2",
-    subject: "Resumen Mensual - IA y Machine Learning",
-    recipients: 200,
-    sentAt: new Date(Date.now() - 86400000 * 7),
-    status: "sent" as const,
-    newsCount: 12,
-  },
-  {
-    id: "3",
-    subject: "Newsletter Especial - Blockchain y Criptomonedas",
-    recipients: 180,
-    sentAt: new Date(Date.now() + 86400000 * 2),
-    status: "scheduled" as const,
-    newsCount: 5,
-  },
-  {
-    id: "4",
-    subject: "Actualización Quincenal - Energías Renovables",
-    recipients: 165,
-    sentAt: new Date(Date.now() - 86400000 * 14),
-    status: "sent" as const,
-    newsCount: 10,
-  },
-  {
-    id: "5",
-    subject: "Newsletter Urgente - Seguridad Cibernética",
-    recipients: 95,
-    sentAt: new Date(Date.now() - 86400000 * 3),
-    status: "failed" as const,
-    newsCount: 6,
-  },
-];
+import { Card, CardContent } from "@/components/ui/card";
+import type { Newsletter } from "@shared/schema";
 
 export default function HistoryPage() {
+  const { data: newsletters, isLoading } = useQuery<Newsletter[]>({
+    queryKey: ['/api/newsletters'],
+  });
+
+  const transformedHistory = newsletters?.map(newsletter => ({
+    id: newsletter.id,
+    subject: newsletter.subject,
+    recipients: newsletter.recipients.length,
+    sentAt: new Date(newsletter.scheduledFor || newsletter.sentAt || newsletter.createdAt),
+    status: newsletter.status as "draft" | "sent" | "scheduled" | "failed",
+    newsCount: newsletter.selectedNewsIds.length,
+  })) || [];
+
   return (
     <div className="space-y-6">
       <div>
@@ -54,7 +26,15 @@ export default function HistoryPage() {
         </p>
       </div>
 
-      <HistoryTable history={mockHistory} />
+      {isLoading ? (
+        <Card>
+          <CardContent className="py-12">
+            <p className="text-center text-muted-foreground">Cargando historial...</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <HistoryTable history={transformedHistory} />
+      )}
     </div>
   );
 }
