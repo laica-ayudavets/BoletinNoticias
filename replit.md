@@ -29,9 +29,11 @@ Preferred communication style: Simple, everyday language.
 - Custom hooks pattern for auth state (`useAuth`) and UI state (`useToast`, `use-mobile`)
 
 **Key Design Decisions:**
-- Component-based architecture with reusable UI elements (NewsCard, ConfigurationForm, EmailComposer)
+- Component-based architecture with reusable UI elements (NewsCard, NewsGrid, ConfigurationForm, EmailComposer, HistoryTable)
 - Page-level components in `/pages` directory for each major route (Dashboard, News, Compose, History)
 - Separation of concerns: UI components don't contain business logic, which is handled by hooks and API calls
+- State management using controlled components pattern (NewsGrid) with state lifted to parent (NewsPage)
+- localStorage for temporary data persistence (selected news between page navigations)
 
 ### Backend Architecture
 
@@ -156,3 +158,49 @@ sessions (for Replit Auth)
 - Database uses connection pooling for serverless efficiency
 - Scraper implements configurable timeouts and user-agent headers to avoid blocking
 - Email service generates self-contained HTML for broad email client support
+
+## Recent Updates (November 2025)
+
+### Newsletter Composition & Sending Flow
+
+**Complete Implementation:**
+1. **News Selection (NewsPage)**:
+   - NewsGrid converted to controlled component with state lifted to NewsPage
+   - Users can select individual news items or use "Select All" button
+   - Selection state managed in Set<string> for efficient lookups
+   - Selected news persisted to localStorage before navigation to /compose
+   - Validation prevents continuing without selecting at least one news item
+
+2. **Email Composition (EmailComposer)**:
+   - Reads selected news from localStorage on mount
+   - Displays count of selected news items
+   - Real-time preview toggle showing formatted newsletter HTML
+   - Two action modes:
+     - **Send Now**: Creates newsletter, sends immediately, updates status to 'sent'
+     - **Schedule**: Opens modal dialog for scheduling future send
+   - Full validation: requires recipients, selected news, and future dates for scheduling
+   - Error handling with user-friendly toast notifications
+   - Automatic navigation to /history after successful send/schedule
+   - localStorage cleanup after newsletter creation
+
+3. **Newsletter History (HistoryPage & HistoryTable)**:
+   - Displays real newsletters from database via GET /api/newsletters
+   - Shows status badges: Draft, Sent, Scheduled, Failed
+   - Two action buttons per newsletter:
+     - **Preview**: Opens formatted HTML in new browser tab via GET /api/newsletters/:id/preview
+     - **Download**: Fetches HTML and triggers download as .html file
+   - Enhanced error handling:
+     - Verifies HTTP response status before processing
+     - Toast notifications for all error cases (auth failures, network errors, blocked popups)
+     - Sanitized filenames (100 char limit, collapsed underscores)
+     - Success confirmation toast on download
+
+**Technical Details:**
+- All newsletter mutations use TanStack Query with proper cache invalidation
+- Session-based authentication verified on all endpoints
+- Preview endpoint returns full HTML with inline CSS for email compatibility
+- Download uses Blob API with createObjectURL for client-side file generation
+- Scheduler service (node-cron) automatically sends scheduled newsletters every minute
+
+**User Flow:**
+1. Search/scrape news → 2. Select articles → 3. Compose newsletter → 4. Send/Schedule → 5. View in history → 6. Preview/Download
