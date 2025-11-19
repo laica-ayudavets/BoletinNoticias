@@ -1,11 +1,12 @@
-import { Switch, Route } from "wouter";
-import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { Switch, Route, useLocation } from "wouter";
+import { queryClient, apiRequest } from "./lib/queryClient";
+import { QueryClientProvider, useMutation } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import Landing from "@/pages/Landing";
 import DashboardPage from "@/pages/DashboardPage";
@@ -58,7 +59,7 @@ function App() {
 }
 
 function AuthWrapper() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
   const style = {
     "--sidebar-width": "20rem",
     "--sidebar-width-icon": "4rem",
@@ -73,10 +74,7 @@ function AuthWrapper() {
       <div className="flex h-screen w-full">
         <AppSidebar />
         <div className="flex flex-col flex-1">
-          <header className="flex items-center justify-between p-4 border-b">
-            <SidebarTrigger data-testid="button-sidebar-toggle" />
-            <ThemeToggle />
-          </header>
+          <AuthenticatedHeader user={user} />
           <main className="flex-1 overflow-auto p-6">
             <div className="max-w-7xl mx-auto">
               <Router />
@@ -85,6 +83,73 @@ function AuthWrapper() {
         </div>
       </div>
     </SidebarProvider>
+  );
+}
+
+function AuthenticatedHeader({ user }: { user: any }) {
+  return (
+    <header className="flex items-center justify-between p-4 border-b">
+      <div className="flex items-center gap-4">
+        <SidebarTrigger data-testid="button-sidebar-toggle" />
+        {user && (
+          <div className="text-sm text-muted-foreground" data-testid="text-user-name">
+            {user.firstName} {user.lastName}
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <LogoutButton />
+        <ThemeToggle />
+      </div>
+    </header>
+  );
+}
+
+function LogoutButton() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/auth/logout", {});
+      // apiRequest already throws on !response.ok
+      // Try to parse JSON, if empty body just return success
+      try {
+        return await response.json();
+      } catch {
+        return { success: true };
+      }
+    },
+    onSuccess: async () => {
+      // Clear all cached data
+      await queryClient.clear();
+      
+      toast({
+        title: "Sesión cerrada",
+        description: "Has cerrado sesión exitosamente",
+      });
+      
+      // Navigate to home page using wouter
+      setLocation("/");
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo cerrar la sesión",
+        variant: "destructive",
+      });
+    },
+  });
+
+  return (
+    <button
+      onClick={() => logoutMutation.mutate()}
+      disabled={logoutMutation.isPending}
+      className="text-sm text-muted-foreground hover:text-foreground px-3 py-1.5 rounded hover-elevate disabled:opacity-50"
+      data-testid="button-logout"
+    >
+      {logoutMutation.isPending ? "Cerrando..." : "Cerrar Sesión"}
+    </button>
   );
 }
 

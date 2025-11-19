@@ -13,8 +13,10 @@ import { users, searchConfigurations, scrapedNews, newsletters } from "@shared/s
 import { eq, desc, inArray } from "drizzle-orm";
 
 export interface IStorage {
-  // Users (required for Replit Auth)
+  // Users (supports both Replit Auth and email/password auth)
   getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(user: UpsertUser): Promise<User>;
   upsertUser(user: UpsertUser): Promise<User>;
 
   // Search Configurations
@@ -42,9 +44,19 @@ export interface IStorage {
 }
 
 export class DbStorage implements IStorage {
-  // Users (required for Replit Auth)
+  // Users (supports both Replit Auth and email/password auth)
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    return user;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    return user;
+  }
+
+  async createUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db.insert(users).values(userData).returning();
     return user;
   }
 

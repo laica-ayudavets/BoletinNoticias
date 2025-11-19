@@ -72,10 +72,12 @@ Preferred communication style: Simple, everyday language.
 
 **Schema Structure:**
 ```
-users (Replit Auth integration)
+users (Hybrid Auth: Replit OIDC + Email/Password)
 ├── id (primary key)
-├── email, firstName, lastName, profileImageUrl
+├── email (unique, not null), password (nullable, bcrypt hash)
+├── firstName, lastName, profileImageUrl
 └── timestamps
+Note: password is null for Replit Auth users, hashed for email/password users
 
 search_configurations
 ├── id (UUID, primary key)
@@ -113,20 +115,39 @@ sessions (for Replit Auth)
 
 ### Authentication & Authorization
 
-**Strategy:**
-- Replit Auth integration using OpenID Connect (OIDC)
-- Passport.js with custom OIDC strategy for session management
-- PostgreSQL-backed session store (connect-pg-simple) for persistence
+**Dual Authentication System:**
+- **Replit Auth (OIDC)**: OpenID Connect integration for internal/Replit users
+- **Email/Password**: Traditional authentication for external clients
+- Both systems use the same users table and session management
+- Passport.js handles both strategies with unified session store
 
 **Session Management:**
 - HTTP-only, secure cookies with 7-day TTL
-- Session refresh token mechanism for extended authentication
+- PostgreSQL-backed session store (connect-pg-simple) for persistence
+- Session refresh token mechanism for Replit Auth users
+- Session-based authentication for email/password users (no tokens)
 - User profile data cached in session with claims-based authorization
 
+**Email/Password Implementation:**
+- Passwords hashed with bcrypt (10 rounds)
+- Minimum password length: 6 characters
+- Email uniqueness enforced at database level
+- User registration creates session automatically
+- All responses sanitize password field before sending to client
+
 **Authorization Pattern:**
-- `isAuthenticated` middleware wrapper for protected routes
+- `isAuthenticated` middleware supports both auth types:
+  - Replit Auth users: validates token expiration and refreshes if needed
+  - Email/password users: validates session only (no token expiration)
 - User ID extracted from session claims for resource ownership validation
 - All data operations scoped to authenticated user's resources
+
+**Security Measures:**
+- Password field never sent to frontend (sanitized in all API responses)
+- Bcrypt hashing for password storage
+- Session-only authentication (no JWT tokens for email/password)
+- Email validation on registration
+- Unique email constraint in database
 
 ### External Dependencies
 
@@ -204,3 +225,81 @@ sessions (for Replit Auth)
 
 **User Flow:**
 1. Search/scrape news → 2. Select articles → 3. Compose newsletter → 4. Send/Schedule → 5. View in history → 6. Preview/Download
+
+### Email/Password Authentication System (November 2025)
+
+**Implementation Overview:**
+Added traditional email/password authentication alongside existing Replit Auth to support external clients.
+
+**Backend Changes:**
+
+1. **Database Schema (shared/schema.ts)**:
+   - Added `password` field to users table (nullable varchar)
+   - Created `registerUserSchema` for registration validation (email, password, firstName, lastName)
+   - Created `loginUserSchema` for login validation (email, password)
+   - Password field is null for Replit Auth users, bcrypt hash for email/password users
+
+2. **Storage Layer (server/storage.ts)**:
+   - Added `getUserByEmail(email)` method for finding users by email
+   - Added `createUser(data)` method for creating email/password users
+   - Maintained `upsertUser(data)` for Replit Auth compatibility
+
+3. **API Endpoints (server/routes.ts)**:
+   - **POST /api/auth/register**: Validates input, checks email uniqueness, hashes password with bcrypt, creates user, establishes session, returns sanitized user
+   - **POST /api/auth/login**: Validates input, finds user by email, verifies password with bcrypt.compare(), establishes session, returns sanitized user
+   - **POST /api/auth/logout**: Destroys session
+   - **GET /api/auth/user**: Returns current user (sanitizes password field before responding)
+
+4. **Authentication Middleware (server/replitAuth.ts)**:
+   - Updated `isAuthenticated` to support dual authentication:
+     - For Replit Auth users: checks token expiration, refreshes if needed
+     - For email/password users: only checks session validity (no token expiration)
+
+**Frontend Changes:**
+
+5. **LoginForm Component (client/src/components/LoginForm.tsx)**:
+   - Toggle between login and register modes
+   - Uses react-hook-form with zodResolver for validation
+   - Register mode: firstName, lastName, email, password fields
+   - Login mode: email, password fields
+   - Error handling with toast notifications
+   - Automatic redirect to / on success
+
+6. **useAuth Hook (client/src/hooks/useAuth.ts)**:
+   - Custom queryFn handles 401 responses gracefully (returns null)
+   - Allows unauthenticated users to access login page
+   - Returns { user, isLoading, isAuthenticated }
+
+7. **Landing Page (client/src/pages/Landing.tsx)**:
+   - Displays LoginForm instead of redirecting to Replit Auth
+   - Grid layout with features and login form side-by-side
+
+8. **App.tsx**:
+   - LogoutButton component with proper session clearing
+   - Header displays user's firstName + lastName
+   - Window reload after logout to reset state
+
+**Security Features:**
+- Passwords hashed with bcrypt (10 rounds)
+- Password field NEVER sent to frontend (sanitized in all API responses)
+- Email uniqueness enforced at database level
+- Minimum password length: 6 characters
+- Session-based authentication (no JWT for email/password)
+- HTTP-only, secure session cookies
+
+**Testing:**
+- End-to-end test verified:
+  - User registration with form validation
+  - Session establishment after registration
+  - Dashboard access with authenticated user
+  - Logout functionality
+  - Login with credentials
+  - Password field never exposed to frontend
+  - Database stores bcrypt hashed passwords
+
+**User Experience:**
+- Spanish UI (as per project requirements)
+- Simple registration: email, password, first name, last name
+- Immediate login after registration
+- Toast notifications for success/error feedback
+- Responsive form design with shadcn/ui components
